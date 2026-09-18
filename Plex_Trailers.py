@@ -8,17 +8,26 @@ logging.basicConfig(format='%(asctime)s | %(levelname)s | %(message)s', filename
 try:
     from plexapi.server import PlexServer
 
-except:
-    logging.error("PlexAPI Not Installed")
+except ImportError as err:
+    logging.error("PlexAPI Not Installed: %s", err)
     print('\033[91mERROR:\033[0m PlexAPI is not installed.')
-    x = input("Do you want to install it? y/n:")
-    if x == 'y':
+    HINT = "Install dependencies first: python -m pip install -r requirements.txt"
+    try:
+        x = input("Do you want to install it? y/n:")
+    except EOFError:
+        # No stdin (Jenkins, cron, service). Prompting raises EOFError and
+        # buries the real cause, so report the missing dependency instead.
+        logging.error("Non-interactive session. %s", HINT)
+        print('\033[91mERROR:\033[0m Non-interactive session. ' + HINT,
+              file=sys.stderr)
+        sys.exit(1)
+    if x.strip().lower() == 'y':
         logging.info("Installing PlexAPI")
         subprocess.check_call([sys.executable, "-m", "pip", "install", 'PlexAPI==4.17.2'])
         from plexapi.server import PlexServer
-    elif x == 'n':
+    else:
         logging.info("Exiting...")
-        sys.exit()
+        sys.exit(1)
 
 import re
 import requests
@@ -59,7 +68,7 @@ else:
               "https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/): ")
     file1.write("  token: " + x + "\n")
     file1.write("Paths: " + "\n")
-    x = input("Enter the root folder where your PreRolls are stored: (ending with a \)")
+    x = input(r"Enter the root folder where your PreRolls are stored: (ending with a \)")
     file1.write("  host_dir: " + x + "\n")
     file1.write("MasterList: "  + "\n")
     x = input("Do you want to enable a Masterlist of Trailers? (Y/N)")
